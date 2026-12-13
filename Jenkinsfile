@@ -41,30 +41,33 @@ pipeline {
             }
         }
 
-         stage('Copy to Remote Server') {
+        stage('Copy to Remote Server') {
             steps {
                 // SSH 키를 메모리에 올린 상태로 원격 명령 실행
-                sshagent (credentials: [env.SSH_CREDENTIALS_ID]) {
-                    // 배포 디렉토리 생성 (없으면)
+                sshagent(credentials: [env.SSH_CREDENTIALS_ID]) {
+
+                    // 배포 디렉토리 생성
                     sh "ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ${REMOTE_USER}@${REMOTE_HOST} \"mkdir -p ${REMOTE_DIR}\""
+
                     // JAR과 Dockerfile을 원격 서버로 복사
                     sh "scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ${JAR_FILE_NAME} Dockerfile ${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/"
                 }
             }
+        }
 
-            stage('Remote Docker Build & Deploy') {
+        stage('Remote Docker Build & Deploy') {
             steps {
-                sshagent (credentials: [env.SSH_CREDENTIALS_ID]) {
+                sshagent(credentials: [env.SSH_CREDENTIALS_ID]) {
                     sh """
-            ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ${REMOTE_USER}@${REMOTE_HOST} << ENDSSH
-                cd ${REMOTE_DIR} || exit 1
-                docker rm -f ${CONTAINER_NAME} || true
-                docker build -t ${DOCKER_IMAGE} .
-                docker run -d --name ${CONTAINER_NAME} -p ${PORT}:${PORT} ${DOCKER_IMAGE}
-            ENDSSH
-            """
+                        ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ${REMOTE_USER}@${REMOTE_HOST} << ENDSSH
+                            set -e
+                            cd ${REMOTE_DIR} || exit 1
+                            docker build -t ${DOCKER_IMAGE} .
+                            docker rm -f ${CONTAINER_NAME} || true
+                            docker run -d --name ${CONTAINER_NAME} -p ${PORT}:${PORT} ${DOCKER_IMAGE}
+ENDSSH
+                    """
                 }
-            }
             }
         }
     }
