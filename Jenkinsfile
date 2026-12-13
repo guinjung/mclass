@@ -14,6 +14,8 @@ pipeline {
         REMOTE_USER = "root"
         REMOTE_HOST = "172.31.9.89"
         REMOTE_DIR = "/deploy"
+
+        SSH_CREDENTIALS_ID = "6dcb5fb4-51ed-4f15-acf2-eb9e048b8a7d"
     }
 
     stages {
@@ -38,5 +40,18 @@ pipeline {
                 sh 'cp target/demo-0.0.1-SNAPSHOT.jar ${JAR_FILE_NAME}'
             }
         }
+
+         stage('Copy to Remote Server') {
+            steps {
+                // SSH 키를 메모리에 올린 상태로 원격 명령 실행
+                sshagent (credentials: [env.SSH_CREDENTIALS_ID]) {
+                    // 배포 디렉토리 생성 (없으면)
+                    sh "ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ${REMOTE_USER}@${REMOTE_HOST} \"mkdir -p ${REMOTE_DIR}\""
+                    // JAR과 Dockerfile을 원격 서버로 복사
+                    sh "scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ${JAR_FILE_NAME} Dockerfile ${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/"
+                }
+            }
+        }
+
     }
 }
